@@ -258,20 +258,25 @@ function durationLabel(start: string, end: string | null) {
     : `${restMinutes}分钟`;
 }
 
+const ROUTE_SPEED_STOPS = [
+  { position: 0, color: [2, 132, 199] },
+  { position: 0.5, color: [79, 70, 229] },
+  { position: 1, color: [162, 28, 175] },
+];
+const ROUTE_SPEED_GRADIENT = `linear-gradient(90deg, ${ROUTE_SPEED_STOPS.map(
+  (stop) => `rgb(${stop.color.join(",")}) ${stop.position * 100}%`
+).join(", ")})`;
+
 function speedColor(
   speedKmh: number | null,
   minSpeedKmh: number,
   maxSpeedKmh: number
 ) {
-  if (speedKmh == null) return "#9298a0";
+  if (speedKmh == null) return "#64748b";
   const ratio = maxSpeedKmh > minSpeedKmh
     ? Math.max(0, Math.min(1, (speedKmh - minSpeedKmh) / (maxSpeedKmh - minSpeedKmh)))
     : 0.5;
-  const stops = [
-    { position: 0, color: [216, 91, 98] },
-    { position: 0.5, color: [213, 163, 73] },
-    { position: 1, color: [81, 161, 123] },
-  ];
+  const stops = ROUTE_SPEED_STOPS;
   const lower = ratio <= 0.5 ? stops[0] : stops[1];
   const upper = ratio <= 0.5 ? stops[1] : stops[2];
   const localRatio = (ratio - lower.position) / (upper.position - lower.position);
@@ -382,6 +387,7 @@ function RouteMap({
           zoom: 13,
           viewMode: "2D",
           resizeEnable: true,
+          mapStyle: "amap://styles/whitesmoke",
         });
 
         const converted = await convertGpsPoints(
@@ -399,6 +405,16 @@ function RouteMap({
           throw new Error("高德返回了无效的转换坐标");
         }
 
+        // Draw one continuous white casing below the speed-colored segments.
+        const casing = new AMap.Polyline({
+          path,
+          strokeColor: "#ffffff",
+          strokeWeight: 10,
+          strokeOpacity: 1,
+          lineJoin: "round",
+          lineCap: "round",
+          zIndex: 49,
+        });
         const segments = path.slice(1).map((point, index) => {
           const startSpeed = nearestSpeed(sampled[index].recorded_at);
           const endSpeed = nearestSpeed(sampled[index + 1].recorded_at);
@@ -409,8 +425,9 @@ function RouteMap({
           return new AMap.Polyline({
             path: [path[index], point],
             strokeColor: speedColor(segmentSpeed, minSpeedKmh, maxSpeedKmh),
-            strokeWeight: 5,
-            strokeOpacity: 0.9,
+            strokeWeight: 6,
+            strokeOpacity: 1,
+            zIndex: 50,
             lineJoin: "round",
             lineCap: "round",
           });
@@ -418,14 +435,18 @@ function RouteMap({
         const start = new AMap.Marker({
           position: path[0],
           title: "行程起点",
-          label: { content: "起点", direction: "top" },
+          content: '<span class="route-map-pin route-map-pin-start" aria-label="行程起点">起</span>',
+          anchor: "center",
+          zIndex: 120,
         });
         const finish = new AMap.Marker({
           position: path[path.length - 1],
           title: "行程终点",
-          label: { content: "终点", direction: "top" },
+          content: '<span class="route-map-pin route-map-pin-end" aria-label="行程终点">终</span>',
+          anchor: "center",
+          zIndex: 121,
         });
-        const overlays = [...segments, start, finish];
+        const overlays = [casing, ...segments, start, finish];
         map.add(overlays);
         map.setFitView(overlays, false, [48, 48, 48, 48]);
         onEndpointsConverted({
@@ -480,7 +501,7 @@ function RouteMap({
             <>
               <span className="route-speed-caption">速度 · km/h</span>
               <span className="route-speed-scale">
-                <i className="route-speed-gradient" />
+                <i className="route-speed-gradient" style={{ background: ROUTE_SPEED_GRADIENT }} />
                 <span className="route-speed-ticks">
                   <span>{Math.round(legendMinSpeedKmh)}</span>
                   <span>{Math.round((legendMinSpeedKmh + legendMaxSpeedKmh) / 2)}</span>
@@ -490,7 +511,8 @@ function RouteMap({
             </>
           )}
         </span>
-        <span>GPS 轨迹点 · 高德坐标转换</span>
+        <span className="route-map-note">颜色表示本次行程相对速度</span>
+        <span className="route-speed-missing"><i />速度缺测</span>
       </div>
     </div>
   );
