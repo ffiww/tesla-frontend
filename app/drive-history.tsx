@@ -259,9 +259,9 @@ function durationLabel(start: string, end: string | null) {
 }
 
 const ROUTE_SPEED_STOPS = [
-  { position: 0, color: [2, 132, 199] },
-  { position: 0.5, color: [79, 70, 229] },
-  { position: 1, color: [162, 28, 175] },
+  { position: 0, color: [13, 148, 136] },
+  { position: 0.5, color: [2, 132, 199] },
+  { position: 1, color: [29, 78, 216] },
 ];
 const ROUTE_SPEED_GRADIENT = `linear-gradient(90deg, ${ROUTE_SPEED_STOPS.map(
   (stop) => `rgb(${stop.color.join(",")}) ${stop.position * 100}%`
@@ -387,7 +387,7 @@ function RouteMap({
           zoom: 13,
           viewMode: "2D",
           resizeEnable: true,
-          mapStyle: "amap://styles/whitesmoke",
+          mapStyle: "amap://styles/fresh",
         });
 
         const converted = await convertGpsPoints(
